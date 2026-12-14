@@ -1,12 +1,12 @@
 {
   "name": "KHACN Official Token List",
-  "timestamp": "2026-07-09T00:00:00.000Z",
+  "timestamp": "2026-12-14T11:00:00.000Z",
   "version": {
-    "major": 1,
+    "major": 2,
     "minor": 0,
     "patch": 0
   },
-  "keywords": ["KHACN", "KharYsma Coins", "Ethereum"],
+  "keywords": ["KHACN", "KharYsma Coins", "Ethereum", "Base"],
   "tokens": [
     {
       "chainId": 1,
@@ -14,7 +14,29 @@
       "name": "KharYsma Coins",
       "symbol": "KHACN",
       "decimals": 18,
-      "logoURI": "https://raw.githubusercontent.com/galimed/khacn/main/logo.png"
+      "logoURI": "https://raw.githubusercontent.com/galimed/khacn/main/logo.png",
+      "tags": ["ethereum", "canonical"],
+      "extensions": {
+        "website": "https://startarcoins.com",
+        "bridgeInfo": {
+          "8453": { "tokenAddress": "0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab" }
+        }
+      }
+    },
+    {
+      "chainId": 8453,
+      "address": "0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab",
+      "name": "KharYsma Coins",
+      "symbol": "KHACN",
+      "decimals": 18,
+      "logoURI": "https://raw.githubusercontent.com/galimed/khacn/main/logo.png",
+      "tags": ["base", "bridged"],
+      "extensions": {
+        "website": "https://startarcoins.com",
+        "bridgeInfo": {
+          "1": { "tokenAddress": "0x11c1b94294A7967092F747434dEE4876EcA5fD53" }
+        }
+      }
     }
   ]
 }
