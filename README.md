@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="khacn-banner.png" alt="KHACN — KharYsma Coins, ERC-20 on Ethereum Mainnet" width="100%" />
+  <img src="khacn-banner.png" alt="KHACN — KharYsma Coins on Ethereum, Base (bridged 1:1) and Solana" width="100%" />
 </p>
 
 <p align="center">
