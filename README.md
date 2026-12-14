@@ -7,6 +7,7 @@
   <a href="https://etherscan.io/token/0x11c1b94294A7967092F747434dEE4876EcA5fD53"><img src="https://img.shields.io/badge/Etherscan-Verified_Contract-21325b?style=for-the-badge" alt="Etherscan" /></a>
   <a href="https://app.uniswap.org/explore/tokens/ethereum/0x11c1b94294A7967092F747434dEE4876EcA5fD53"><img src="https://img.shields.io/badge/Uniswap-Token_Page-ff007a?style=for-the-badge" alt="Uniswap" /></a>
   <img src="https://img.shields.io/badge/Network-Ethereum_Mainnet-3c3c3d?style=for-the-badge" alt="Ethereum Mainnet" />
+  <a href="https://app.uniswap.org/explore/tokens/base/0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab"><img src="https://img.shields.io/badge/Also_on-Base_(bridged_1:1)-0052FF?style=for-the-badge" alt="Base" /></a>
   <a href="https://startarcoins.com/solana.html"><img src="https://img.shields.io/badge/Also_on-Solana-9945FF?style=for-the-badge" alt="Solana" /></a>
 </p>
 
@@ -52,6 +53,37 @@ Live price, whitepaper and full details: **[startarcoins.com/solana.html](https:
 > **Only trust this exact mint address for KHACN on Solana.** The same warning
 > that applies to the Ethereum contract applies here: verify the complete
 > address, never a logo, ticker or search result alone.
+
+---
+
+## 🔵 KHACN on Base — bridged 1:1 from Ethereum
+
+Since **14 December 2026**, KharYsma Coins is also available on **Base** (Coinbase's
+Ethereum L2).
+
+> **Base is NOT a separate token.** Unlike Solana, KHACN on Base is the **same
+> Ethereum token**, represented 1:1 on Base. Every KHACN on Base is minted only
+> against an equal amount of the canonical Ethereum KHACN **locked** in the
+> official bridge. Supply on Base can never exceed what is locked on Ethereum.
+
+| | Value |
+|---|---|
+| **Network** | Base Mainnet (chainId `8453`) |
+| **Standard** | ERC-20 |
+| **KHACN on Base** | `0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab` |
+| **Backing** | 1:1 locked on Ethereum |
+| **Base bridge** | `0x65228fb74854A9DeA506c1a4Fcc07a6bc305a07d` |
+| **Ethereum bridge** | `0x5a80036ec97C502ad9D79940A3999370eEE6fb22` |
+| **Explorer** | [Basescan](https://basescan.org/token/0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab) |
+| **Uniswap** | [Base token page](https://app.uniswap.org/explore/tokens/base/0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab) |
+
+```text
+0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab
+```
+
+> **Only trust this exact contract address for KHACN on Base**, and only when it
+> is on **Base Mainnet (chainId 8453)**. Verify the complete address before any
+> transaction — never a logo, ticker, or search result alone.
 
 ---
 

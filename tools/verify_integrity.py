@@ -38,6 +38,26 @@ CANONICAL_NAME = "KharYsma Coins"
 CANONICAL_CHAIN_ID = 1
 CANONICAL_WEBSITE = "https://startarcoins.com"
 
+# --- Base deployment (bridged 1:1 from Ethereum, live since 14 December 2026).
+# --- Unlike Solana, Base is NOT a separate token: KHACN on Base is minted only
+# --- against KHACN locked in the Ethereum bridge, 1:1. These three addresses
+# --- (the Base token and the two bridge endpoints) are therefore OFFICIAL and
+# --- must not be flagged as substitutions.
+CANONICAL_BASE_ADDRESS = "0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab"
+BASE_BRIDGE_ADDRESS = "0x65228fb74854A9DeA506c1a4Fcc07a6bc305a07d"
+ETHEREUM_BRIDGE_ADDRESS = "0x5a80036ec97C502ad9D79940A3999370eEE6fb22"
+
+# Every Ethereum-format address that is OFFICIAL to the KHACN project. An
+# address found in the tree that is not in this set is treated as a possible
+# substitution attack, exactly as before.
+OFFICIAL_ADDRESSES = {
+    CANONICAL_ADDRESS,
+    CANONICAL_BASE_ADDRESS,
+    BASE_BRIDGE_ADDRESS,
+    ETHEREUM_BRIDGE_ADDRESS,
+}
+_OFFICIAL_BY_LOWER = {a.lower(): a for a in OFFICIAL_ADDRESSES}
+
 # --- Solana deployment (official fork, live since 11 August 2026).
 # --- Same project, same logo, a DIFFERENT chain and a DIFFERENT total supply.
 CANONICAL_SOLANA_ADDRESS = "3dhbW1cBcyLddaJXDrY6fP45xfgap45qoCfnaTMCpump"
@@ -86,24 +106,25 @@ def iter_scannable_files(repo_root):
 
 
 def check_address(rel_path, address, critical, warnings):
-    if address == CANONICAL_ADDRESS:
+    if address in OFFICIAL_ADDRESSES:
         return
     try:
         checksummed = eip55_checksum(address[2:])
     except Exception as exc:  # noqa: BLE001
         critical.append(f"{rel_path}: malformed address-like string {address!r} ({exc})")
         return
-    if address.lower() == CANONICAL_ADDRESS.lower():
-        # Same contract, non-canonical casing (e.g. a lowercase explorer URL).
-        # Not an attack -> notice only, does not fail the check.
+    canonical = _OFFICIAL_BY_LOWER.get(address.lower())
+    if canonical:
+        # Same official contract, non-canonical casing (e.g. a lowercase
+        # explorer URL). Not an attack -> notice only, does not fail the check.
         warnings.append(
-            f"{rel_path}: {address} is the official contract but not in EIP-55 "
-            f"casing (recommended: {CANONICAL_ADDRESS})"
+            f"{rel_path}: {address} is an official contract but not in EIP-55 "
+            f"casing (recommended: {canonical})"
         )
     else:
         critical.append(
-            f"{rel_path}: address {address} (checksum {checksummed}) is NOT the official "
-            f"KHACN contract {CANONICAL_ADDRESS} — possible substitution attempt."
+            f"{rel_path}: address {address} (checksum {checksummed}) is NOT an official "
+            f"KHACN contract — possible substitution attempt."
         )
 
 

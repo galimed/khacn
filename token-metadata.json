@@ -16,10 +16,20 @@
   },
   "updatedAt": "2026-07-09",
   "multichain": {
-    "note": "KHACN exists on two chains with separate total supplies. They are distinct tokens, not bridged.",
+    "note": "KHACN is canonical on Ethereum. Base is a 1:1 bridged deployment of the SAME Ethereum token (minted only against KHACN locked in the Ethereum bridge). Solana is a separate token with its own supply and is NOT bridged.",
     "ethereum": {
       "address": "0x11c1b94294A7967092F747434dEE4876EcA5fD53",
       "metadata": "token-metadata.json"
+    },
+    "base": {
+      "chainId": 8453,
+      "address": "0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab",
+      "bridged": true,
+      "backing": "1:1 locked on Ethereum",
+      "baseBridge": "0x65228fb74854A9DeA506c1a4Fcc07a6bc305a07d",
+      "ethereumBridge": "0x5a80036ec97C502ad9D79940A3999370eEE6fb22",
+      "explorer": "https://basescan.org/token/0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab",
+      "uniswapTokenPage": "https://app.uniswap.org/explore/tokens/base/0xA4Fd4e032C43de2c0EfDDCe2ec4E27b6FAbBBBab"
     },
     "solana": {
       "address": "3dhbW1cBcyLddaJXDrY6fP45xfgap45qoCfnaTMCpump",
