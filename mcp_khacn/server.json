@@ -1,8 +1,22 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.galimed/khacn",
+  "title": "KHACN — KharYsma Coins",
   "description": "Read-only KHACN MCP on Base: identity, 1:1 backing, supply, market data, x402 payments.",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "websiteUrl": "https://startarcoins.com",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/galimed/khacn/main/LOGO_KHACN_128PXL.png",
+      "sizes": ["128x128"],
+      "mimeType": "image/png"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/galimed/khacn/main/logo_256.png",
+      "sizes": ["256x256"],
+      "mimeType": "image/png"
+    }
+  ],
   "repository": {
     "url": "https://github.com/galimed/khacn",
     "source": "github",
