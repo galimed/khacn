@@ -17,8 +17,11 @@ Env:  X402_PAYEE, KHACN_BASE, X402_PRICE_KHACN, X402_RPC, X402_PORT, X402_HOST, 
       real settlement (BaseScan tx link). No marketing text, no price claims.
 """
 import base64
+import io
 import json
 import os
+import secrets
+import tarfile
 import time
 from pathlib import Path
 
@@ -202,10 +205,102 @@ async def health(request):
     return JSONResponse({"ok": True})
 
 
+# --- Hold-gated code delivery -----------------------------------------------------------
+# Serves the premium module (kept OUTSIDE the public repo, at $KHACN_PREMIUM_DIR) only to a wallet
+# that proves it holds >= KHACN_MIN_HOLD KHACN on Base (signed nonce + read-only balanceOf), or that
+# pays via x402. This gates ACQUISITION of the premium code; it cannot stop redistribution by a holder
+# who already obtained it (inherent to any delivered code). Read-only: no keys, no fund movement.
+PREMIUM_DIR = os.getenv("KHACN_PREMIUM_DIR", "")
+_NONCES = Path(os.getenv("KHACN_GATE_NONCES", "/tmp/khacn_gate_nonces.json"))
+
+
+def _nonces_load():
+    try:
+        return json.loads(_NONCES.read_text())
+    except Exception:
+        return {}
+
+
+def _nonces_save(d):
+    try:
+        _NONCES.write_text(json.dumps(d))
+    except OSError:
+        pass
+
+
+async def gate_challenge(request):
+    nonce = secrets.token_hex(16)
+    d = _nonces_load()
+    d[nonce] = {"ts": int(time.time()), "used": False}
+    # prune old nonces (> 1h)
+    now = int(time.time())
+    d = {k: v for k, v in d.items() if now - v.get("ts", 0) < 3600}
+    d[nonce] = {"ts": now, "used": False}
+    _nonces_save(d)
+    return JSONResponse({"nonce": nonce, "sign_message": f"KHACN-GATE:{nonce}",
+                         "then": "GET /gate/premium-code with X-HOLDER, X-HOLDER-MSG, X-HOLDER-SIG"})
+
+
+def _nonce_ok(message: str) -> bool:
+    """Message must be KHACN-GATE:<nonce> with a known, unused, fresh nonce; marks it used."""
+    if not (message or "").startswith("KHACN-GATE:"):
+        return False
+    nonce = message.split("KHACN-GATE:", 1)[1].strip()
+    d = _nonces_load()
+    rec = d.get(nonce)
+    if not rec or rec.get("used") or (int(time.time()) - rec.get("ts", 0) >= 3600):
+        return False
+    rec["used"] = True
+    d[nonce] = rec
+    _nonces_save(d)
+    return True
+
+
+def _premium_tgz_b64() -> str | None:
+    if not (PREMIUM_DIR and Path(PREMIUM_DIR).is_dir()):
+        return None
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        tar.add(PREMIUM_DIR, arcname=Path(PREMIUM_DIR).name)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+async def gate_premium_code(request):
+    pay = parse_payment(request.headers.get("x-payment"))
+    paid_ok, _info = (verify(pay) if pay else (False, None))
+    holder = request.headers.get("x-holder")
+    message = request.headers.get("x-holder-msg")
+    signature = request.headers.get("x-holder-sig")
+
+    hold_ok = bool(holder and message and signature and _nonce_ok(message)
+                   and gate.verify_holder_signature(holder, message, signature)
+                   and gate.holds_enough(holder))
+    if not (paid_ok or hold_ok):
+        return JSONResponse({
+            "error": "access denied",
+            "how": f"hold >= {gate.MIN_HOLD:g} KHACN (signed proof via /gate/challenge) or pay via x402",
+            "min_hold_khacn": gate.MIN_HOLD, "asset": KHACN, "network": NETWORK,
+        }, status_code=402)
+    if paid_ok:
+        _used_add(_info["txHash"])
+        _notify_settlement(_info)
+    payload = _premium_tgz_b64()
+    if payload is None:
+        return JSONResponse({"error": "premium package not configured on this host (set KHACN_PREMIUM_DIR)"},
+                            status_code=503)
+    return JSONResponse({
+        "unlocked_by": "payment" if paid_ok else "holding",
+        "install": "base64 -d <this.b64> | tar -xzf - ; then pip install ./khacn_premium",
+        "filename": "khacn_premium.tgz.b64", "package_b64": payload,
+    })
+
+
 app = Starlette(routes=[
     Route("/x402/premium", premium),
     Route("/x402/info", info),
     Route("/x402/health", health),
+    Route("/gate/challenge", gate_challenge),
+    Route("/gate/premium-code", gate_premium_code),
 ])
 
 

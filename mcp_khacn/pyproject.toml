@@ -26,6 +26,7 @@ dependencies = [
 x402 = [
     "starlette>=0.37",
     "uvicorn>=0.30",
+    "eth-account>=0.11",
 ]
 
 [project.scripts]

@@ -122,12 +122,28 @@ An optional, off-by-default technical settlement notice can post one line to Tel
 **verified** settlement (`X402_NOTIFY=1` + `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`), with the
 BaseScan transaction link. No marketing text, no price claims.
 
-## Access tiers (hosted endpoint)
+## Open core + hold-gated premium
 
-The basic tools and the public MCP endpoint are **free**. An optional premium / high-volume tier can
-require either an x402 KHACN payment **or** proof of holding a minimum KHACN balance on Base — see
-`khacn_mcp/gate.py`. This tier is enforceable only on the hosted service we operate; it is off by
-default and fully controlled by the operator via environment variables.
+This repository is the **open-source core** (MIT): the read-only MCP server, the x402 rail, and the
+agent plugins. They are free and drive adoption.
+
+A separate **premium module** (`khacn_premium`, additional read-only tools such as `khacn_quote_swap`,
+`khacn_holdings`, `khacn_pay_plan`) is **not** published here. It is delivered only to wallets that
+prove they hold at least a minimum KHACN balance on Base, or that pay via x402:
+
+```
+GET  /gate/challenge          -> { nonce, sign_message: "KHACN-GATE:<nonce>" }
+# sign that message with your KHACN-holding wallet, then:
+GET  /gate/premium-code       headers: X-HOLDER, X-HOLDER-MSG, X-HOLDER-SIG
+                              -> { package_b64 }   (base64 .tgz of khacn_premium)
+```
+
+Verification is strictly read-only (signature recovery + on-chain `balanceOf`); the server holds no
+keys and moves no funds. The gate controls **who can acquire** the premium module (proof-of-holding
+or payment); it cannot prevent redistribution by someone who already obtained it — inherent to any
+delivered code. The durable advantage is the hosted service + official registry listing + brand,
+with KHACN required to obtain and to use the premium tier. The gate is operator-controlled by env
+(`KHACN_GATE_MODE`, `KHACN_MIN_HOLD`, `KHACN_FREE_CALLS_DAY`, `KHACN_PREMIUM_DIR`) and off by default.
 
 ## License
 
