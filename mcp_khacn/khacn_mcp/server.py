@@ -22,8 +22,10 @@ import httpx
 # Compat mcp v1 (FastMCP) / v2 (renamed MCPServer). We target v1 (see pyproject: mcp<2).
 try:
     from mcp.server.fastmcp import FastMCP as _MCP  # mcp v1
+    from mcp.types import ToolAnnotations
 except ModuleNotFoundError:  # pragma: no cover - mcp v2 renamed FastMCP to MCPServer
     from mcp.server.mcpserver import MCPServer as _MCP
+    ToolAnnotations = None
 
 API = "https://startarcoins.com/api/public/khacn"
 GECKO = "https://api.geckoterminal.com/api/v2/networks/base/pools/{pool}"
@@ -55,6 +57,8 @@ if _TRANSPORT not in ("stdio", "sse", "streamable-http"):
 
 mcp = _build(_TRANSPORT)
 
+_RO = ToolAnnotations(readOnlyHint=True) if ToolAnnotations is not None else None
+
 
 def _get(url: str) -> dict:
     r = httpx.get(url, timeout=20, headers={"accept": "application/json"})
@@ -62,7 +66,7 @@ def _get(url: str) -> dict:
     return r.json()
 
 
-@mcp.tool()
+@mcp.tool(annotations=_RO)
 def khacn_info() -> dict:
     """KHACN (KharYsma Coins) identity + official contract addresses on Ethereum and Base,
     with the 1:1 backing proof (each KHACN on Base is covered by 1 KHACN locked on Ethereum)."""
@@ -79,7 +83,7 @@ def khacn_info() -> dict:
     }
 
 
-@mcp.tool()
+@mcp.tool(annotations=_RO)
 def khacn_supply() -> dict:
     """KHACN supply: amount locked on Ethereum vs supply minted on Base.
     Both must be equal (1:1 backing); any gap would signal a problem."""
@@ -93,7 +97,7 @@ def khacn_supply() -> dict:
     }
 
 
-@mcp.tool()
+@mcp.tool(annotations=_RO)
 def khacn_market() -> dict:
     """KHACN market on Base: phase, auction start (UTC), V4 pool_id and auction link
     (auto-filled when the pool opens), and live price/FDV/volume if the pool exists."""
@@ -119,7 +123,7 @@ def khacn_market() -> dict:
     return out
 
 
-@mcp.tool()
+@mcp.tool(annotations=_RO)
 def khacn_links() -> dict:
     """Official KHACN links (website, machine-readable API, Base/Ethereum explorers, auction)."""
     d = _get(API)
