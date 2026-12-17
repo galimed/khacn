@@ -1,5 +1,5 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.json",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.galimed/khacn",
   "description": "Read-only KHACN MCP on Base: identity, 1:1 backing, supply, market data, x402 payments.",
   "version": "0.1.0",
