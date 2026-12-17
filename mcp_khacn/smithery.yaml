@@ -1,0 +1,16 @@
+# Smithery configuration for the KHACN MCP server.
+# Docs: https://smithery.ai/docs
+startCommand:
+  type: stdio
+  # No configuration is required: the server is read-only and uses a public data source.
+  configSchema:
+    type: object
+    properties: {}
+    additionalProperties: false
+  commandFunction: |-
+    () => ({
+      command: 'python',
+      args: ['-m', 'khacn_mcp']
+    })
+build:
+  dockerfile: Dockerfile

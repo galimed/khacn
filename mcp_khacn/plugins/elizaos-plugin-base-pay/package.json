@@ -1,0 +1,20 @@
+{
+  "name": "@khacn/plugin-base-pay",
+  "version": "0.1.0",
+  "description": "ElizaOS plugin: discover KHACN data and settle an x402 resource in KHACN on Base (agent's own wallet).",
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "keywords": ["elizaos", "plugin", "mcp", "base", "web3", "payments", "x402", "khacn"],
+  "license": "MIT",
+  "peerDependencies": {
+    "@elizaos/core": "*"
+  },
+  "dependencies": {
+    "viem": "^2.21.0"
+  },
+  "scripts": {
+    "build": "tsc"
+  }
+}

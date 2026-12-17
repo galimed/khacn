@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "khacn-mcp"
+version = "0.1.0"
+description = "Read-only MCP server + x402 payment rail for KHACN (KharYsma Coins) on Base"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+keywords = ["mcp", "model-context-protocol", "ai-agents", "base", "web3", "payments", "x402"]
+authors = [{ name = "KHACN / Startar" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "mcp>=1.2,<2",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# Needed only to run the hosted x402 settlement rail (python -m khacn_mcp.x402).
+x402 = [
+    "starlette>=0.37",
+    "uvicorn>=0.30",
+]
+
+[project.scripts]
+khacn-mcp = "khacn_mcp.server:main"
+khacn-x402 = "khacn_mcp.x402:main"
+
+[project.urls]
+Homepage = "https://startarcoins.com"
+Repository = "https://github.com/galimed/khacn"
+
+[tool.hatch.build.targets.wheel]
+packages = ["khacn_mcp"]
