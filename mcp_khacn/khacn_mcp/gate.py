@@ -71,6 +71,45 @@ def verify_holder_signature(address: str, message: str, signature: str) -> bool:
         return False
 
 
+def parse_siwe(message: str) -> dict:
+    """Parse the fields we need from an EIP-4361 (SIWE) message. Line 2 is the address;
+    'Nonce:' and 'Chain ID:' are key: value lines."""
+    out = {"address": None, "nonce": None, "chain_id": None}
+    lines = (message or "").splitlines()
+    for ln in lines:
+        s = ln.strip()
+        if out["address"] is None and s.startswith("0x") and len(s) == 42:
+            out["address"] = s
+        elif s.lower().startswith("nonce:"):
+            out["nonce"] = s.split(":", 1)[1].strip()
+        elif s.lower().startswith("chain id:"):
+            out["chain_id"] = s.split(":", 1)[1].strip()
+    return out
+
+
+def verify_siwe(message: str, signature: str) -> tuple[bool, object]:
+    """Verify an EIP-4361 (SIWE) message: the signer (recovered via EIP-191 personal_sign)
+    must equal the 'address' line. Returns (ok, {address, nonce, chain_id}) or (False, reason).
+    Nonce anti-replay and freshness are enforced by the caller (the remote API)."""
+    try:
+        from eth_account import Account
+        from eth_account.messages import encode_defunct
+    except Exception:
+        return False, "eth-account not installed"
+    fields = parse_siwe(message)
+    if not fields["address"]:
+        return False, "no address line in SIWE message"
+    if not fields["nonce"]:
+        return False, "no Nonce in SIWE message"
+    try:
+        recovered = Account.recover_message(encode_defunct(text=message), signature=signature)
+    except Exception as e:  # noqa: BLE001
+        return False, f"bad signature: {type(e).__name__}"
+    if recovered.lower() != fields["address"].lower():
+        return False, "signature does not match SIWE address"
+    return True, fields
+
+
 def _free_allowance_ok(client_id: str) -> bool:
     """True while the client is still within the daily free allowance (and increments the count)."""
     if FREE_CALLS_DAY <= 0:

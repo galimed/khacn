@@ -122,28 +122,38 @@ An optional, off-by-default technical settlement notice can post one line to Tel
 **verified** settlement (`X402_NOTIFY=1` + `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`), with the
 BaseScan transaction link. No marketing text, no price claims.
 
-## Open core + hold-gated premium
+## Open core + hold-gated premium (remote, SIWE)
 
-This repository is the **open-source core** (MIT): the read-only MCP server, the x402 rail, and the
-agent plugins. They are free and drive adoption.
+This repository is the **open-source core** (MIT): the read-only MCP server, the x402 rail, the agent
+plugins, and a thin premium **forwarder** (`remote_premium.py`). They are free and drive adoption.
 
-A separate **premium module** (`khacn_premium`, additional read-only tools such as `khacn_quote_swap`,
-`khacn_holdings`, `khacn_pay_plan`) is **not** published here. It is delivered only to wallets that
-prove they hold at least a minimum KHACN balance on Base, or that pay via x402:
+The **premium tools run on a remote API we host** — their implementation is **not** published here.
+The open-source client embeds no premium logic; it only sends a **SIWE (EIP-4361)** signature. The
+remote API then verifies the signature, reads the signer's KHACN balance on Base, and returns the
+result **only if the balance is at least `KHACN_MIN_HOLD` (default 1000 KHACN)** — or if an x402
+payment is presented:
 
 ```
-GET  /gate/challenge          -> { nonce, sign_message: "KHACN-GATE:<nonce>" }
-# sign that message with your KHACN-holding wallet, then:
-GET  /gate/premium-code       headers: X-HOLDER, X-HOLDER-MSG, X-HOLDER-SIG
-                              -> { package_b64 }   (base64 .tgz of khacn_premium)
+GET  /x402/premium-nonce      -> { nonce, ... }
+# build an EIP-4361 message containing that Nonce, sign it with your KHACN-holding wallet, then:
+POST /x402/premium-call       { siwe_message, signature, tool, args }
+                              -> { result }          (only if balanceOf >= KHACN_MIN_HOLD)
 ```
 
-Verification is strictly read-only (signature recovery + on-chain `balanceOf`); the server holds no
-keys and moves no funds. The gate controls **who can acquire** the premium module (proof-of-holding
-or payment); it cannot prevent redistribution by someone who already obtained it — inherent to any
-delivered code. The durable advantage is the hosted service + official registry listing + brand,
-with KHACN required to obtain and to use the premium tier. The gate is operator-controlled by env
-(`KHACN_GATE_MODE`, `KHACN_MIN_HOLD`, `KHACN_FREE_CALLS_DAY`, `KHACN_PREMIUM_DIR`) and off by default.
+Verification is strictly read-only (EIP-191 signature recovery + on-chain `balanceOf`); the server
+holds no keys and moves no funds. Because the balance check runs **server-side**, holding both halves
+of the code does not lift the lock — only holding KHACN (or paying) does. One-time nonces prevent
+replay. The gate is operator-controlled by env (`KHACN_GATE_MODE`, `KHACN_MIN_HOLD`) and off by
+default. The durable advantage is the hosted service + official registry listing + brand, with KHACN
+required to use the premium tier.
+
+Register the forwarder on your own MCP server (opt-in; the default free server does not expose it):
+
+```python
+from khacn_mcp.server import mcp
+from khacn_mcp.remote_premium import register
+register(mcp)   # adds one tool that forwards SIWE-signed premium calls to the hosted API
+```
 
 ## License
 

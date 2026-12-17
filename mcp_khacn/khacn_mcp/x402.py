@@ -17,11 +17,9 @@ Env:  X402_PAYEE, KHACN_BASE, X402_PRICE_KHACN, X402_RPC, X402_PORT, X402_HOST, 
       real settlement (BaseScan tx link). No marketing text, no price claims.
 """
 import base64
-import io
 import json
 import os
 import secrets
-import tarfile
 import time
 from pathlib import Path
 
@@ -205,13 +203,19 @@ async def health(request):
     return JSONResponse({"ok": True})
 
 
-# --- Hold-gated code delivery -----------------------------------------------------------
-# Serves the premium module (kept OUTSIDE the public repo, at $KHACN_PREMIUM_DIR) only to a wallet
-# that proves it holds >= KHACN_MIN_HOLD KHACN on Base (signed nonce + read-only balanceOf), or that
-# pays via x402. This gates ACQUISITION of the premium code; it cannot stop redistribution by a holder
-# who already obtained it (inherent to any delivered code). Read-only: no keys, no fund movement.
-PREMIUM_DIR = os.getenv("KHACN_PREMIUM_DIR", "")
+# --- Remote hold-gated premium API (SIWE / EIP-4361) ------------------------------------
+# Architecture (owner's design): ALL premium logic runs HERE, on the remote server we host. The
+# open-source MCP client embeds NO premium code; it only forwards a SIWE signature. This server:
+#   1) issues a one-time nonce (anti-replay);
+#   2) verifies the SIWE (EIP-4361) signature -> recovers the wallet address;
+#   3) reads KHACN balanceOf(address) on Base (read-only, no keys, no fund movement);
+#   4) runs the premium tool and returns ONLY the RESULT, and ONLY if balance >= KHACN_MIN_HOLD
+#      (default 1000 KHACN) -- or if an x402 payment is presented.
+# Because the balance check is server-side, even someone holding both code halves cannot lift the
+# lock without holding KHACN. The premium tool implementations live in a server-side module
+# (khacn_premium_tools) that is NOT published in the open-source repo.
 _NONCES = Path(os.getenv("KHACN_GATE_NONCES", "/tmp/khacn_gate_nonces.json"))
+_SIWE_TTL = int(os.getenv("KHACN_SIWE_TTL", "3600"))
 
 
 def _nonces_load():
@@ -228,27 +232,20 @@ def _nonces_save(d):
         pass
 
 
-async def gate_challenge(request):
-    nonce = secrets.token_hex(16)
-    d = _nonces_load()
-    d[nonce] = {"ts": int(time.time()), "used": False}
-    # prune old nonces (> 1h)
+def _issue_nonce() -> str:
     now = int(time.time())
-    d = {k: v for k, v in d.items() if now - v.get("ts", 0) < 3600}
+    d = {k: v for k, v in _nonces_load().items() if now - v.get("ts", 0) < _SIWE_TTL}
+    nonce = secrets.token_hex(16)
     d[nonce] = {"ts": now, "used": False}
     _nonces_save(d)
-    return JSONResponse({"nonce": nonce, "sign_message": f"KHACN-GATE:{nonce}",
-                         "then": "GET /gate/premium-code with X-HOLDER, X-HOLDER-MSG, X-HOLDER-SIG"})
+    return nonce
 
 
-def _nonce_ok(message: str) -> bool:
-    """Message must be KHACN-GATE:<nonce> with a known, unused, fresh nonce; marks it used."""
-    if not (message or "").startswith("KHACN-GATE:"):
-        return False
-    nonce = message.split("KHACN-GATE:", 1)[1].strip()
+def _consume_nonce(nonce: str) -> bool:
+    """One-time use: known, unused, fresh -> mark used and return True."""
     d = _nonces_load()
-    rec = d.get(nonce)
-    if not rec or rec.get("used") or (int(time.time()) - rec.get("ts", 0) >= 3600):
+    rec = d.get(nonce or "")
+    if not rec or rec.get("used") or (int(time.time()) - rec.get("ts", 0) >= _SIWE_TTL):
         return False
     rec["used"] = True
     d[nonce] = rec
@@ -256,51 +253,78 @@ def _nonce_ok(message: str) -> bool:
     return True
 
 
-def _premium_tgz_b64() -> str | None:
-    if not (PREMIUM_DIR and Path(PREMIUM_DIR).is_dir()):
+def _load_premium_tools():
+    """Server-side premium implementations, not shipped in the open-source client. None if absent."""
+    try:
+        import khacn_premium_tools as t  # provided only on the hosted server
+        return t
+    except Exception:
         return None
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
-        tar.add(PREMIUM_DIR, arcname=Path(PREMIUM_DIR).name)
-    return base64.b64encode(buf.getvalue()).decode()
 
 
-async def gate_premium_code(request):
-    pay = parse_payment(request.headers.get("x-payment"))
-    paid_ok, _info = (verify(pay) if pay else (False, None))
-    holder = request.headers.get("x-holder")
-    message = request.headers.get("x-holder-msg")
-    signature = request.headers.get("x-holder-sig")
-
-    hold_ok = bool(holder and message and signature and _nonce_ok(message)
-                   and gate.verify_holder_signature(holder, message, signature)
-                   and gate.holds_enough(holder))
-    if not (paid_ok or hold_ok):
-        return JSONResponse({
-            "error": "access denied",
-            "how": f"hold >= {gate.MIN_HOLD:g} KHACN (signed proof via /gate/challenge) or pay via x402",
-            "min_hold_khacn": gate.MIN_HOLD, "asset": KHACN, "network": NETWORK,
-        }, status_code=402)
-    if paid_ok:
-        _used_add(_info["txHash"])
-        _notify_settlement(_info)
-    payload = _premium_tgz_b64()
-    if payload is None:
-        return JSONResponse({"error": "premium package not configured on this host (set KHACN_PREMIUM_DIR)"},
-                            status_code=503)
+async def premium_nonce(request):
+    nonce = _issue_nonce()
     return JSONResponse({
-        "unlocked_by": "payment" if paid_ok else "holding",
-        "install": "base64 -d <this.b64> | tar -xzf - ; then pip install ./khacn_premium",
-        "filename": "khacn_premium.tgz.b64", "package_b64": payload,
+        "nonce": nonce,
+        "siwe_hint": ("Build an EIP-4361 message containing this Nonce, sign it with your "
+                      "KHACN-holding wallet, then POST /x402/premium-call with "
+                      "{siwe_message, signature, tool, args}."),
+        "min_hold_khacn": gate.MIN_HOLD, "asset": KHACN, "network": NETWORK,
     })
+
+
+async def premium_call(request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    message = body.get("siwe_message", "")
+    signature = body.get("signature", "")
+    tool = body.get("tool", "")
+    args = body.get("args", {}) or {}
+
+    # Optional x402 payment path (alternative to holding).
+    pay = parse_payment(request.headers.get("x-payment") or body.get("x_payment"))
+    paid_ok, pay_info = (verify(pay) if pay else (False, None))
+
+    siwe_ok, siwe = gate.verify_siwe(message, signature)
+    nonce_ok = bool(siwe_ok and _consume_nonce(siwe.get("nonce")))
+    address = siwe.get("address") if siwe_ok else None
+    hold_ok = bool(nonce_ok and address and gate.holds_enough(address))
+
+    if not (hold_ok or paid_ok):
+        reason = ("payment accepted" if paid_ok else
+                  (siwe if not siwe_ok else
+                   "nonce invalid/replayed" if not nonce_ok else
+                   f"insufficient KHACN (need >= {gate.MIN_HOLD:g})"))
+        return JSONResponse({"error": "access denied", "reason": reason,
+                             "min_hold_khacn": gate.MIN_HOLD, "asset": KHACN, "network": NETWORK},
+                            status_code=402)
+    if paid_ok:
+        _used_add(pay_info["txHash"])
+        _notify_settlement(pay_info)
+
+    tools = _load_premium_tools()
+    if tools is None:
+        return JSONResponse({"error": "premium tools not installed on this host"}, status_code=503)
+    fn = getattr(tools, tool, None)
+    if not callable(fn):
+        return JSONResponse({"error": f"unknown premium tool: {tool}",
+                             "available": getattr(tools, "TOOLS", [])}, status_code=400)
+    try:
+        result = fn(**args) if isinstance(args, dict) else fn(args)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"error": f"tool error: {type(e).__name__}: {e}"}, status_code=500)
+    return JSONResponse({"unlocked_by": "holding" if hold_ok else "payment",
+                         "tool": tool, "result": result})
 
 
 app = Starlette(routes=[
     Route("/x402/premium", premium),
     Route("/x402/info", info),
     Route("/x402/health", health),
-    Route("/gate/challenge", gate_challenge),
-    Route("/gate/premium-code", gate_premium_code),
+    Route("/x402/premium-nonce", premium_nonce),
+    Route("/x402/premium-call", premium_call, methods=["POST"]),
 ])
 
 

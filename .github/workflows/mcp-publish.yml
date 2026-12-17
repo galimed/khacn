@@ -1,0 +1,37 @@
+name: Publish KHACN MCP server to the official registry
+
+# Manual trigger only. Authenticates as the repo owner (galimed) via GitHub OIDC — no secret to
+# store. The server name in mcp_khacn/server.json (io.github.galimed/khacn) matches this repo's
+# owner, which the registry requires.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # required for mcp-publisher login github-oidc
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mcp-publisher
+        run: |
+          set -euo pipefail
+          VER="$(curl -fsSL https://api.github.com/repos/modelcontextprotocol/registry/releases/latest \
+                 | grep -oP '"tag_name":\s*"\K[^"]+')"
+          echo "mcp-publisher version: $VER"
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/${VER}/mcp-publisher_${VER#v}_linux_amd64.tar.gz" \
+            | tar -xz mcp-publisher
+          ./mcp-publisher --version || true
+
+      - name: Validate server.json
+        working-directory: mcp_khacn
+        run: ../mcp-publisher validate
+
+      - name: Login (GitHub OIDC, as repo owner) and publish
+        working-directory: mcp_khacn
+        run: |
+          ../mcp-publisher login github-oidc
+          ../mcp-publisher publish
