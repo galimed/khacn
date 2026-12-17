@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.json",
   "name": "io.github.galimed/khacn",
-  "description": "Read-only MCP server for KHACN (KharYsma Coins) on Base: on-chain identity, 1:1 backing, supply, market data, plus an x402 payment rail settled in KHACN.",
+  "description": "Read-only KHACN MCP on Base: identity, 1:1 backing, supply, market data, x402 payments.",
   "version": "0.1.0",
   "repository": {
     "url": "https://github.com/galimed/khacn",
