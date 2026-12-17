@@ -19,13 +19,10 @@ jobs:
       - name: Install mcp-publisher
         run: |
           set -euo pipefail
-          VER="$(curl -fsSL https://api.github.com/repos/modelcontextprotocol/registry/releases/latest \
-                 | grep -oP '"tag_name":\s*"\K[^"]+')"
-          echo "mcp-publisher version: $VER"
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/${VER}/mcp-publisher_${VER#v}_linux_amd64.tar.gz" \
-            | tar -xz mcp-publisher
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" -o mcp-publisher.tar.gz
+          tar -xzf mcp-publisher.tar.gz mcp-publisher
+          chmod +x mcp-publisher
           ./mcp-publisher --version || true
-
       - name: Validate server.json
         working-directory: mcp_khacn
         run: ../mcp-publisher validate
